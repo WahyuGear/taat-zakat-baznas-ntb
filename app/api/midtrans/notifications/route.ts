@@ -371,7 +371,7 @@ if (
     );
 
     const bszDownloadUrl =
-      `${appUrl}/api/bsz/${donation.id}?download=${bszToken}`;
+  `${appUrl}/bsz/${donation.id}/${bszToken}`;
 
     const whatsappMessage = `## Pembayaran Berhasil
 
