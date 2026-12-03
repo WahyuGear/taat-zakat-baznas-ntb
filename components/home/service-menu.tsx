@@ -33,7 +33,7 @@ const menus = [
   },
   {
     title: "Fitrah",
-    href: "/campaign?category=fitrah",
+    href: "/campaign/zakat-fitrah",
     icon: MoonStar,
   },
   {

@@ -73,6 +73,8 @@ model Donation {
   phone          String
   message        String?
   amount         Int
+  fitrahPeople   Int?
+  fitrahRate     Int?
   createdAt      DateTime      @default(now())
   campaignId     Int
   orderId        String?       @unique
@@ -80,11 +82,19 @@ model Donation {
   paymentStatus  PaymentStatus @default(PENDING)
   settlementTime DateTime?
   snapToken      String?
+  accessTokenHash String? @unique
   transactionId  String?
   updatedAt      DateTime?
   userId         Int?
   campaign       Campaign      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   user           User?         @relation(fields: [userId], references: [id])
+}
+
+model ZakatFitrahSetting {
+  id            Int      @id @default(1)
+  ratePerPerson Int      @default(50000)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 }
 
 model Banner {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import crypto from "crypto";
 import { sendPaymentEmail } from "@/lib/email/send-email";
+import { sendWhatsApp } from "@/lib/whatsapp/send-whatsapp";
 
 export async function POST(req: Request) {
   try {
@@ -161,7 +162,7 @@ export async function POST(req: Request) {
       newPaymentStatus,
       email: donation.email,
     });
-    
+
     if (
       newPaymentStatus === "SUCCESS" &&
       donation.paymentStatus !== "SUCCESS"
@@ -230,13 +231,13 @@ export async function POST(req: Request) {
       userId: donation.userId,
       newPaymentStatus,
     });
-    
+
     if (donation.userId) {
       let title = "Status Pembayaran";
       let message =
         "Status pembayaran transaksi Anda telah diperbarui.";
       let type = "INFO";
-    
+
       if (newPaymentStatus === "SUCCESS") {
   title = "Pembayaran Berhasil";
   message = `Pembayaran sebesar Rp ${donation.amount.toLocaleString(
@@ -262,10 +263,10 @@ export async function POST(req: Request) {
         )} sedang diproses.`;
         type = "INFO";
       }
-    
+
       const notificationLink =
         `/dashboard/pembayaran/${donation.id}`;
-    
+
       const existingNotification =
         await prisma.notification.findFirst({
           where: {
@@ -274,7 +275,7 @@ export async function POST(req: Request) {
             link: notificationLink,
           },
         });
-    
+
       if (!existingNotification) {
         await prisma.notification.create({
           data: {
@@ -287,7 +288,7 @@ export async function POST(req: Request) {
         });
       }
     }
-    
+
     // ================================
 // KIRIM EMAIL PEMBAYARAN SUCCESS
 // ================================
@@ -304,6 +305,7 @@ if (
       "ZAKAT_PERTANIAN",
       "ZAKAT_PETERNAKAN",
       "ZAKAT_PERDAGANGAN",
+      "ZAKAT_FITRAH",
     ];
 
     const isZakat = zakatTypes.includes(
@@ -337,6 +339,66 @@ if (!appUrl) {
     console.error(
       "GAGAL MENGIRIM EMAIL PEMBAYARAN:",
       emailError
+    );
+  }
+}
+
+// ================================
+// KIRIM WHATSAPP PEMBAYARAN SUCCESS
+// ================================
+
+if (
+  newPaymentStatus === "SUCCESS" &&
+  donation.paymentStatus !== "SUCCESS" &&
+  donation.phone
+) {
+  try {
+
+const whatsappMessage = `## Pembayaran Berhasil
+
+Assalamu'alaikum ${donation.donorName},
+
+Pembayaran Anda telah berhasil diterima oleh *BAZNAS NTB*.
+
+| Program      | *${donation.campaign.title}* |
+| Nominal      | *Rp ${donation.amount.toLocaleString("id-ID")}* |
+| Status       | *SUCCESS* |
+| ID Transaksi | ${transactionId ? String(transactionId) : orderId} |
+
+Terima kasih telah menunaikan zakat dan berbagi melalui BAZNAS NTB.
+
+🤲 *Doa untuk Anda:*
+
+آجَرَكَِ اللهُ فِيمَا أَعطَيتَِ، وَبَارَكَ فِيمَا أَبقَيتَِ، وَجَعَلَهُ لَكَِ طَهُورًا
+
+"Semoga Allah memberikan pahala atas apa yang telah engkau berikan, memberkahi apa yang masih tersisa, dan menjadikannya sebagai pembersih bagimu."
+
+Semoga Allah SWT membalas kebaikan Anda dengan balasan yang lebih baik. Aamiin.
+
+Wassalamu'alaikum warahmatullahi wabarakatuh.
+
+*BAZNAS NTB*`;
+
+    const whatsappResult = await sendWhatsApp(
+      donation.phone,
+      whatsappMessage
+    );
+
+    if (whatsappResult.success) {
+      console.log(
+        "WHATSAPP PEMBAYARAN BERHASIL DIPROSES:",
+        donation.phone
+      );
+    } else {
+      console.error(
+        "WHATSAPP PEMBAYARAN GAGAL:",
+        whatsappResult.message
+      );
+    }
+  } catch (whatsappError) {
+    console.error(
+      "GAGAL MENGIRIM WHATSAPP PEMBAYARAN:",
+      whatsappError
     );
   }
 }

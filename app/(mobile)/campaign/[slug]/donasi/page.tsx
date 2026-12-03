@@ -3,6 +3,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { ChevronLeft } from "lucide-react";
 import DonasiForm from "./donasi-form";
+import FitrahPaymentForm from "@/components/fitrah/fitrah-payment-form";
 
 export default async function DonasiPage({
   params,
@@ -141,12 +142,16 @@ export default async function DonasiPage({
 
         {/* FORM DONASI */}
 
-        <div className="mt-3">
-          <DonasiForm
-  slug={campaign.slug}
-  initialAmount={amount}
-/>
-        </div>
+<div className="mt-3 px-4">
+  {campaign.type === "ZAKAT_FITRAH" ? (
+    <FitrahPaymentForm />
+  ) : (
+    <DonasiForm
+      slug={campaign.slug}
+      initialAmount={amount}
+    />
+  )}
+</div>
 
       </div>
     </main>

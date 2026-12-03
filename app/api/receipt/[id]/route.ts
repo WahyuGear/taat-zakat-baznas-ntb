@@ -1,7 +1,11 @@
+
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 
 import { prisma } from "@/lib/prisma";
 import { generateReceipt } from "@/lib/receipt/generate-receipt";
+import { verifyToken } from "@/lib/auth/jwt";
+import { hashDonationAccessToken } from "@/lib/donation/access-token";
 
 const zakatTypes = [
   "ZAKAT_PENGHASILAN",
@@ -13,14 +17,14 @@ const zakatTypes = [
 ];
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params;
     const donationId = Number(id);
 
-    if (!Number.isInteger(donationId) || donationId <= 0) {
+    if (!Number.isSafeInteger(donationId) || donationId <= 0) {
       return NextResponse.json(
         {
           success: false,
@@ -31,9 +35,7 @@ export async function GET(
     }
 
     const donation = await prisma.donation.findUnique({
-      where: {
-        id: donationId,
-      },
+      where: { id: donationId },
       include: {
         user: true,
         campaign: true,
@@ -47,6 +49,48 @@ export async function GET(
           message: "Data donasi tidak ditemukan.",
         },
         { status: 404 }
+      );
+    }
+
+    // Verifikasi akses transaksi
+    const cookieStore = await cookies();
+    const jwtToken = cookieStore.get("token")?.value;
+    const jwtUser = jwtToken ? verifyToken(jwtToken) : null;
+
+    let authorized = false;
+
+    if (donation.userId !== null) {
+      if (jwtUser) {
+        const user = await prisma.user.findUnique({
+          where: { id: jwtUser.id },
+          select: { id: true },
+        });
+
+        authorized = user?.id === donation.userId;
+      }
+    } else {
+      const accessToken = new URL(request.url).searchParams.get("access");
+
+      if (
+        accessToken &&
+        /^[a-f0-9]{64}$/i.test(accessToken) &&
+        donation.accessTokenHash
+      ) {
+        authorized =
+          hashDonationAccessToken(accessToken) === donation.accessTokenHash;
+      }
+    }
+
+    if (!authorized) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Anda tidak memiliki akses ke dokumen ini.",
+        },
+        {
+          status: 403,
+          headers: { "Cache-Control": "no-store" },
+        }
       );
     }
 
@@ -115,6 +159,7 @@ export async function GET(
         "Content-Type": "application/pdf",
         "Content-Disposition": `inline; filename="${receiptNumber}.pdf"`,
         "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer",
       },
     });
   } catch (error) {

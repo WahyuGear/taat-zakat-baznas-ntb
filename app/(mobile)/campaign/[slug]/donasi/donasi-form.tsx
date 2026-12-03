@@ -109,44 +109,31 @@ export default function DonasiForm({
       // BUKA MIDTRANS SNAP POPUP
       // =========================
 
-      window.snap.pay(data.token, {
-        onSuccess: (result) => {
-          console.log(
-            "MIDTRANS SUCCESS:",
-            result
-          );
-        
-          window.location.href = `/dashboard/pembayaran/${data.donation.id}`;
-        },
+const statusUrl = data.accessToken
+  ? `/dashboard/pembayaran/${data.donation.id}?access=${encodeURIComponent(data.accessToken)}`
+  : `/dashboard/pembayaran/${data.donation.id}`;
 
-        onPending: (result) => {
-          console.log(
-            "MIDTRANS PENDING:",
-            result
-          );
+window.snap.pay(data.token, {
+  onSuccess: (result) => {
+    console.log("MIDTRANS SUCCESS:", result);
+    window.location.href = statusUrl;
+  },
 
-          alert(
-            "Pembayaran masih menunggu penyelesaian."
-          );
-        },
+  onPending: (result) => {
+    console.log("MIDTRANS PENDING:", result);
+    window.location.href = statusUrl;
+  },
 
-        onError: (result) => {
-          console.error(
-            "MIDTRANS ERROR:",
-            result
-          );
+  onError: (result) => {
+    console.error("MIDTRANS ERROR:", result);
+    alert("Pembayaran gagal. Silakan coba lagi.");
+  },
 
-          alert(
-            "Pembayaran gagal. Silakan coba lagi."
-          );
-        },
+  onClose: () => {
+    console.log("MIDTRANS POPUP DITUTUP");
+  },
+});
 
-        onClose: () => {
-          console.log(
-            "MIDTRANS POPUP DITUTUP"
-          );
-        },
-      });
     } catch (error) {
       console.error(
         "DONATION SUBMIT ERROR:",

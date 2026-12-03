@@ -81,13 +81,18 @@ export default function TopBar() {
         cache: "no-store",
       });
 
+          if (response.status === 401) {
+        setNotifications([]);
+        return;
+      }
+
       if (!response.ok) {
         console.error(
-          "Gagal mengambil campaign:",
+          "Gagal mengambil notifikasi:",
           response.status
         );
 
-        setCampaignsLoaded(false);
+        setNotificationsLoaded(false);
         return;
       }
 
@@ -200,20 +205,6 @@ export default function TopBar() {
     return () => clearTimeout(timer);
   }, [query, campaigns]);
   
-  // ================================
-  // REFRESH NOTIFIKASI OTOMATIS
-  // Setiap 10 detik
-  // ================================
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setNotificationsLoaded(false);
-      loadNotifications();
-    }, 10000);
-
-    return () => clearInterval(interval);
-  }, []);
-
   // ================================
   // KLIK DI LUAR
   // ================================

@@ -22,6 +22,9 @@ export type BszData = {
   amount: number;
   total?: number;
 
+  fitrahPeople?: number | null;
+  fitrahRate?: number | null;
+
   transactionDate: Date | string;
 
   officerName?: string | null;
@@ -255,7 +258,10 @@ export async function generateBSZ(data: BszData): Promise<Uint8Array> {
 
     y -= 22;
 
-    const rowHeight = 25;
+    const rowHeight =
+  data.fitrahPeople != null && data.fitrahRate != null
+    ? 22
+    : 25;
 
     const drawRow = (
       label: string,
@@ -326,6 +332,26 @@ export async function generateBSZ(data: BszData): Promise<Uint8Array> {
 
     drawRow("Uraian", data.description || "-", y);
     y -= rowHeight;
+
+    // Detail khusus Zakat Fitrah
+    if (
+      data.fitrahPeople != null &&
+      data.fitrahRate != null
+    ) {
+      drawRow(
+        "Jumlah Jiwa",
+        `${data.fitrahPeople} jiwa`,
+        y
+      );
+      y -= rowHeight;
+
+      drawRow(
+        "Tarif per Jiwa",
+        formatRupiah(data.fitrahRate),
+        y
+      );
+      y -= rowHeight;
+    }
 
     drawRow(
       "Metode Pembayaran",

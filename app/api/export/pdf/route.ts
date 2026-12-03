@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
   Document,
@@ -337,16 +337,87 @@ function LaporanPDF({ donations }: { donations: any[] }) {
   );
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
-    const donations = await prisma.donation.findMany({
-      include: {
-        campaign: true,
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    });
+    const { searchParams } = new URL(req.url);
+
+    const from = searchParams.get("from") ?? "";
+    const to = searchParams.get("to") ?? "";
+    const status = searchParams.get("status") ?? "";
+    const campaignId = searchParams.get("campaignId") ?? "";
+    const search = searchParams.get("search")?.trim() ?? "";
+
+    const where: any = {};
+
+    if (status) {
+      where.paymentStatus = status;
+    }
+
+    if (campaignId) {
+      where.campaignId = Number(campaignId);
+    }
+
+    if (search) {
+      where.OR = [
+        {
+          donorName: {
+            contains: search,
+            mode: "insensitive",
+          },
+        },
+        {
+          email: {
+            contains: search,
+            mode: "insensitive",
+          },
+        },
+        {
+          phone: {
+            contains: search,
+            mode: "insensitive",
+          },
+        },
+        {
+          orderId: {
+            contains: search,
+            mode: "insensitive",
+          },
+        },
+        {
+          transactionId: {
+            contains: search,
+            mode: "insensitive",
+          },
+        },
+      ];
+    }
+
+    if (from || to) {
+      where.createdAt = {};
+
+      if (from) {
+        where.createdAt.gte = new Date(
+          `${from}T00:00:00`
+        );
+      }
+
+      if (to) {
+        where.createdAt.lte = new Date(
+          `${to}T23:59:59.999`
+        );
+      }
+    }
+
+    const donations =
+      await prisma.donation.findMany({
+        where,
+        include: {
+          campaign: true,
+        },
+        orderBy: {
+          createdAt: "desc",
+        },
+      });
 
     const document = React.createElement(
       LaporanPDF,
@@ -358,7 +429,7 @@ export async function GET() {
     const result = await pdf(
       document as any
     ).toBuffer();
-    
+
     return new NextResponse(result as any, {
       status: 200,
       headers: {

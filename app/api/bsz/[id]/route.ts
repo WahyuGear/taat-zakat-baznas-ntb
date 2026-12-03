@@ -1,29 +1,28 @@
+
 import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { generateBSZ } from "@/lib/bsz/generate-bsz";
+import { verifyToken } from "@/lib/auth/jwt";
+import { hashDonationAccessToken } from "@/lib/donation/access-token";
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const { id } = await params;
     const donationId = Number(id);
 
-    if (!Number.isInteger(donationId) || donationId <= 0) {
+    if (!Number.isSafeInteger(donationId) || donationId <= 0) {
       return NextResponse.json(
-        {
-          success: false,
-          message: "ID donasi tidak valid.",
-        },
+        { success: false, message: "ID donasi tidak valid." },
         { status: 400 }
       );
     }
 
     const donation = await prisma.donation.findUnique({
-      where: {
-        id: donationId,
-      },
+      where: { id: donationId },
       include: {
         user: true,
         campaign: true,
@@ -32,11 +31,47 @@ export async function GET(
 
     if (!donation) {
       return NextResponse.json(
-        {
-          success: false,
-          message: "Data donasi tidak ditemukan.",
-        },
+        { success: false, message: "Data donasi tidak ditemukan." },
         { status: 404 }
+      );
+    }
+
+    // Verifikasi akses transaksi
+    const cookieStore = await cookies();
+    const jwtToken = cookieStore.get("token")?.value;
+    const jwtUser = jwtToken ? verifyToken(jwtToken) : null;
+
+    let authorized = false;
+
+    if (donation.userId !== null) {
+      if (jwtUser) {
+        const user = await prisma.user.findUnique({
+          where: { id: jwtUser.id },
+          select: { id: true },
+        });
+
+        authorized = user?.id === donation.userId;
+      }
+    } else {
+      const accessToken = new URL(request.url).searchParams.get("access");
+
+      if (
+        accessToken &&
+        /^[a-f0-9]{64}$/i.test(accessToken) &&
+        donation.accessTokenHash
+      ) {
+        authorized =
+          hashDonationAccessToken(accessToken) === donation.accessTokenHash;
+      }
+    }
+
+    if (!authorized) {
+      return NextResponse.json(
+        { success: false, message: "Anda tidak memiliki akses ke dokumen ini." },
+        {
+          status: 403,
+          headers: { "Cache-Control": "no-store" },
+        }
       );
     }
 
@@ -49,7 +84,7 @@ export async function GET(
         { status: 400 }
       );
     }
-    // Cek apakah transaksi adalah zakat dengan tipe yang valid
+
     const zakatTypes = [
       "ZAKAT_PENGHASILAN",
       "ZAKAT_MAL",
@@ -58,7 +93,7 @@ export async function GET(
       "ZAKAT_PERDAGANGAN",
       "ZAKAT_FITRAH",
     ];
-    
+
     if (!zakatTypes.includes(donation.campaign.type)) {
       return NextResponse.json(
         {
@@ -69,9 +104,9 @@ export async function GET(
       );
     }
 
-    const bszNumber = `BSZ-${new Date(donation.createdAt).getFullYear()}-${String(
-      donation.id
-    ).padStart(6, "0")}`;
+    const bszNumber = `BSZ-${new Date(
+      donation.createdAt
+    ).getFullYear()}-${String(donation.id).padStart(6, "0")}`;
 
     const objectType =
       donation.campaign.type !== "GENERAL"
@@ -89,7 +124,6 @@ export async function GET(
       donorName: donation.user?.name || donation.donorName,
       npwz: donation.user?.npwz || null,
 
-      // Belum tersedia di schema Prisma saat ini
       npwp: null,
       address: null,
 
@@ -103,9 +137,11 @@ export async function GET(
       amount: donation.amount,
       total: donation.amount,
 
+      fitrahPeople: donation.fitrahPeople,
+      fitrahRate: donation.fitrahRate,
+
       transactionDate: donation.settlementTime || donation.createdAt,
 
-      // Belum tersedia di database
       officerName: null,
 
       verificationUrl: `${
@@ -119,6 +155,7 @@ export async function GET(
         "Content-Type": "application/pdf",
         "Content-Disposition": `inline; filename="${bszNumber}.pdf"`,
         "Cache-Control": "no-store",
+        "Referrer-Policy": "no-referrer",
       },
     });
   } catch (error) {

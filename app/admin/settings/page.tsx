@@ -54,6 +54,24 @@ export default function AdminSettingsPage() {
           </Link>
         </div>
 
+{/* ZAKAT FITRAH */}
+<div className="rounded-3xl border bg-white p-6 shadow-sm">
+  <h2 className="text-lg font-bold text-slate-900">
+    Zakat Fitrah
+  </h2>
+
+  <p className="mt-2 text-sm leading-6 text-slate-500">
+    Atur tarif zakat fitrah per jiwa dan simulasi total pembayaran.
+  </p>
+
+  <Link
+    href="/admin/settings/zakat-fitrah"
+    className="mt-5 inline-block rounded-xl bg-green-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-green-800"
+  >
+    Pengaturan Zakat Fitrah
+  </Link>
+</div>
+
         {/* CAMPAIGN */}
         <div className="rounded-3xl border bg-white p-6 shadow-sm">
           <h2 className="text-lg font-bold text-slate-900">
