@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import crypto from "crypto";
 import { sendPaymentEmail } from "@/lib/email/send-email";
 import { sendWhatsApp } from "@/lib/whatsapp/send-whatsapp";
+import jwt from "jsonwebtoken";
 
 export async function POST(req: Request) {
   try {
@@ -353,8 +354,26 @@ if (
   donation.phone
 ) {
   try {
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL;
 
-const whatsappMessage = `## Pembayaran Berhasil
+    if (!appUrl) {
+      throw new Error("NEXT_PUBLIC_APP_URL belum dikonfigurasi");
+    }
+
+    // Token khusus untuk download BSZ melalui WhatsApp
+    const bszToken = jwt.sign(
+      {
+        donationId: donation.id,
+        purpose: "bsz-download",
+      },
+      process.env.JWT_SECRET || "BAZNAS_NTB_SECRET",
+      { expiresIn: "90d" }
+    );
+
+    const bszDownloadUrl =
+      `${appUrl}/api/bsz/${donation.id}?download=${bszToken}`;
+
+    const whatsappMessage = `## Pembayaran Berhasil
 
 Assalamu'alaikum ${donation.donorName},
 
@@ -367,9 +386,12 @@ Pembayaran Anda telah berhasil diterima oleh *BAZNAS NTB*.
 
 Terima kasih telah menunaikan zakat dan berbagi melalui BAZNAS NTB.
 
+📄 *Download Bukti Setor Zakat (BSZ):*
+${bszDownloadUrl}
+
 🤲 *Doa untuk Anda:*
 
-آجَرَكَِ اللهُ فِيمَا أَعطَيتَِ، وَبَارَكَ فِيمَا أَبقَيتَِ، وَجَعَلَهُ لَكَِ طَهُورًا
+آجَرَكَ اللهُ فِيمَا أَعطَيتَ، وَبَارَكَ فِيمَا أَبقَيتَ، وَجَعَلَهُ لَكَ طَهُورًا
 
 "Semoga Allah memberikan pahala atas apa yang telah engkau berikan, memberkahi apa yang masih tersisa, dan menjadikannya sebagai pembersih bagimu."
 
@@ -402,7 +424,6 @@ Wassalamu'alaikum warahmatullahi wabarakatuh.
     );
   }
 }
-
     return NextResponse.json({
       success: true,
       message: "Notification berhasil diproses",

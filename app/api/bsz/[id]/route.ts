@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { generateBSZ } from "@/lib/bsz/generate-bsz";
 import { verifyToken } from "@/lib/auth/jwt";
 import { hashDonationAccessToken } from "@/lib/donation/access-token";
+import jwt from "jsonwebtoken";
 
 export async function GET(
   request: Request,
@@ -37,33 +38,60 @@ export async function GET(
     }
 
     // Verifikasi akses transaksi
-    const cookieStore = await cookies();
-    const jwtToken = cookieStore.get("token")?.value;
-    const jwtUser = jwtToken ? verifyToken(jwtToken) : null;
+const cookieStore = await cookies();
+const jwtToken = cookieStore.get("token")?.value;
+const jwtUser = jwtToken ? verifyToken(jwtToken) : null;
 
-    let authorized = false;
+let authorized = false;
 
-    if (donation.userId !== null) {
-      if (jwtUser) {
-        const user = await prisma.user.findUnique({
-          where: { id: jwtUser.id },
-          select: { id: true },
-        });
+// Akses khusus dari link WhatsApp
+const downloadToken = new URL(request.url).searchParams.get("download");
 
-        authorized = user?.id === donation.userId;
-      }
-    } else {
-      const accessToken = new URL(request.url).searchParams.get("access");
+if (downloadToken) {
+  try {
+    const decoded = jwt.verify(
+      downloadToken,
+      process.env.JWT_SECRET || "BAZNAS_NTB_SECRET"
+    );
 
-      if (
-        accessToken &&
-        /^[a-f0-9]{64}$/i.test(accessToken) &&
-        donation.accessTokenHash
-      ) {
-        authorized =
-          hashDonationAccessToken(accessToken) === donation.accessTokenHash;
-      }
+    if (
+      typeof decoded === "object" &&
+      decoded !== null &&
+      "donationId" in decoded &&
+      "purpose" in decoded &&
+      Number(decoded.donationId) === donation.id &&
+      decoded.purpose === "bsz-download"
+    ) {
+      authorized = true;
     }
+  } catch {
+    authorized = false;
+  }
+}
+
+// Akses donatur yang login
+if (!authorized && donation.userId !== null && jwtUser) {
+  const user = await prisma.user.findUnique({
+    where: { id: jwtUser.id },
+    select: { id: true },
+  });
+
+  authorized = user?.id === donation.userId;
+}
+
+// Akses donatur tamu
+if (!authorized && donation.userId === null) {
+  const accessToken = new URL(request.url).searchParams.get("access");
+
+  if (
+    accessToken &&
+    /^[a-f0-9]{64}$/i.test(accessToken) &&
+    donation.accessTokenHash
+  ) {
+    authorized =
+      hashDonationAccessToken(accessToken) === donation.accessTokenHash;
+  }
+}
 
     if (!authorized) {
       return NextResponse.json(
