@@ -6,6 +6,7 @@ import { generateBSZ } from "@/lib/bsz/generate-bsz";
 import { verifyToken } from "@/lib/auth/jwt";
 import { hashDonationAccessToken } from "@/lib/donation/access-token";
 import jwt from "jsonwebtoken";
+import { verifyDonationShortLink } from "@/lib/donation/verify-short-link";
 
 export async function GET(
   request: Request,
@@ -43,6 +44,14 @@ const jwtToken = cookieStore.get("token")?.value;
 const jwtUser = jwtToken ? verifyToken(jwtToken) : null;
 
 let authorized = false;
+
+// Akses melalui link pendek universal
+const shortCode = new URL(request.url).searchParams.get("short");
+
+if (shortCode) {
+  const shortDonationId = await verifyDonationShortLink(shortCode);
+  authorized = shortDonationId === donation.id;
+}
 
 // Akses khusus dari link WhatsApp
 const downloadToken = new URL(request.url).searchParams.get("download");

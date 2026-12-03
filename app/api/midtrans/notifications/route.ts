@@ -4,6 +4,7 @@ import crypto from "crypto";
 import { sendPaymentEmail } from "@/lib/email/send-email";
 import { sendWhatsApp } from "@/lib/whatsapp/send-whatsapp";
 import jwt from "jsonwebtoken";
+import { createDonationShortLink } from "@/lib/donation/create-short-link";
 
 export async function POST(req: Request) {
   try {
@@ -290,6 +291,34 @@ export async function POST(req: Request) {
       }
     }
 
+// ================================
+// BUAT LINK PENDEK DOKUMEN DONASI
+// ================================
+
+let documentShortUrl: string | null = null;
+
+if (
+  newPaymentStatus === "SUCCESS" &&
+  donation.paymentStatus !== "SUCCESS" &&
+  (donation.email || donation.phone)
+) {
+  try {
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+
+    if (!appUrl) {
+      throw new Error("NEXT_PUBLIC_APP_URL belum dikonfigurasi");
+    }
+
+    const shortCode = await createDonationShortLink(donation.id);
+    documentShortUrl = `${appUrl}/d/${shortCode}`;
+  } catch (shortLinkError) {
+    console.error(
+      "GAGAL MEMBUAT LINK PENDEK DOKUMEN:",
+      shortLinkError
+    );
+  }
+}
+
     // ================================
 // KIRIM EMAIL PEMBAYARAN SUCCESS
 // ================================
@@ -328,7 +357,9 @@ if (!appUrl) {
       transactionId: transactionId
         ? String(transactionId)
         : donation.transactionId,
-      documentUrl: `${appUrl}/dashboard/pembayaran/${donation.id}`,
+      documentUrl:
+  documentShortUrl ??
+  `${appUrl}/dashboard/pembayaran/${donation.id}`,
       isZakat,
     });
 
@@ -360,6 +391,19 @@ if (
       throw new Error("NEXT_PUBLIC_APP_URL belum dikonfigurasi");
     }
 
+const zakatTypes = [
+  "ZAKAT_PENGHASILAN",
+  "ZAKAT_MAL",
+  "ZAKAT_PERTANIAN",
+  "ZAKAT_PETERNAKAN",
+  "ZAKAT_PERDAGANGAN",
+  "ZAKAT_FITRAH",
+];
+
+const isZakat = zakatTypes.includes(
+  donation.campaign.type
+);
+
     // Token khusus untuk download BSZ melalui WhatsApp
     const bszToken = jwt.sign(
       {
@@ -371,6 +415,7 @@ if (
     );
 
     const bszDownloadUrl =
+  documentShortUrl ??
   `${appUrl}/bsz/${donation.id}/${bszToken}`;
 
     const whatsappMessage = `## Pembayaran Berhasil
@@ -386,7 +431,7 @@ Pembayaran Anda telah berhasil diterima oleh *BAZNAS NTB*.
 
 Terima kasih telah menunaikan zakat dan berbagi melalui BAZNAS NTB.
 
-📄 *Download Bukti Setor Zakat (BSZ):*
+📄 *Download ${isZakat ? "Bukti Setor Zakat (BSZ)" : "Bukti Pembayaran"}:*
 ${bszDownloadUrl}
 
 🤲 *Doa untuk Anda:*

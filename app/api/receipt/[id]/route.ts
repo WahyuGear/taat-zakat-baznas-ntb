@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { generateReceipt } from "@/lib/receipt/generate-receipt";
 import { verifyToken } from "@/lib/auth/jwt";
 import { hashDonationAccessToken } from "@/lib/donation/access-token";
+import { verifyDonationShortLink } from "@/lib/donation/verify-short-link";
 
 const zakatTypes = [
   "ZAKAT_PENGHASILAN",
@@ -59,7 +60,15 @@ export async function GET(
 
     let authorized = false;
 
-    if (donation.userId !== null) {
+// Akses melalui link pendek universal
+const shortCode = new URL(request.url).searchParams.get("short");
+
+if (shortCode) {
+  const shortDonationId = await verifyDonationShortLink(shortCode);
+  authorized = shortDonationId === donation.id;
+}
+
+    if (!authorized && donation.userId !== null) {
       if (jwtUser) {
         const user = await prisma.user.findUnique({
           where: { id: jwtUser.id },
@@ -68,7 +77,7 @@ export async function GET(
 
         authorized = user?.id === donation.userId;
       }
-    } else {
+    } else if (!authorized) {
       const accessToken = new URL(request.url).searchParams.get("access");
 
       if (

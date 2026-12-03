@@ -88,6 +88,7 @@ model Donation {
   userId         Int?
   campaign       Campaign      @relation(fields: [campaignId], references: [id], onDelete: Cascade)
   user           User?         @relation(fields: [userId], references: [id])
+shortLinks DonationShortLink[]
 }
 
 model ZakatFitrahSetting {
@@ -178,4 +179,17 @@ enum PaymentStatus {
   SUCCESS
   FAILED
   EXPIRED
+}
+
+model DonationShortLink {
+  id         String   @id @default(cuid())
+  codeHash   String   @unique
+  donationId Int
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+
+  donation Donation @relation(fields: [donationId], references: [id], onDelete: Cascade)
+
+  @@index([donationId])
+  @@index([expiresAt])
 }
