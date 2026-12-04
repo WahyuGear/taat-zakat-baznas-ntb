@@ -905,30 +905,58 @@ Jangan mengarang informasi di luar materi.
   console.log("=================================");
 
   try {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: "user",
-            parts: [
-              {
-                text: prompt,
-              },
-            ],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 1200,
-        },
-      }),
-    });
+   let response: Response | null = null;
+let responseText = "";
 
-    const responseText = await response.text();
+for (let attempt = 0; attempt < 3; attempt++) {
+  response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: prompt,
+            },
+          ],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.2,
+        maxOutputTokens: 1200,
+      },
+    }),
+  });
+
+  responseText = await response.text();
+
+  if (
+    response.ok ||
+    ![429, 500, 502, 503, 504].includes(response.status) ||
+    attempt === 2
+  ) {
+    break;
+  }
+
+  const delayMs = 1000 * Math.pow(2, attempt);
+
+  console.warn(
+    `ZAVIRA: Gemini sibuk, percobaan ${attempt + 1}/3. Menunggu ${delayMs}ms.`
+  );
+
+   await new Promise((resolve) =>
+    setTimeout(resolve, delayMs)
+  );
+}
+
+    if (!response) {
+      console.error("ZAVIRA: Tidak menerima response dari Gemini.");
+      return null;
+    }
 
     console.log("=================================");
     console.log("ZAVIRA GEMINI RESPONSE");
