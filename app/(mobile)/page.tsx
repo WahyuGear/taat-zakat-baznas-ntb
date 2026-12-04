@@ -1,7 +1,9 @@
+
 import BannerSlider from "@/components/home/banner-slider";
 import ServiceMenu from "@/components/home/service-menu";
 import FeaturedCampaign from "@/components/home/featured-campaign";
 import LatestCampaign from "@/components/home/latest-campaign";
+import Footer from "@/components/Public/footer";
 
 export default function Home() {
   return (
@@ -17,6 +19,9 @@ export default function Home() {
 
       {/* LATEST CAMPAIGN */}
       <LatestCampaign />
+
+      {/* FOOTER */}
+      <Footer />
     </main>
   );
 }

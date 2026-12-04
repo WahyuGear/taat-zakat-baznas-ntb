@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 
 type Message = {
   role: "user" | "assistant";
@@ -8,6 +9,8 @@ type Message = {
 };
 
 export default function ZaviraChat() {
+  const pathname = usePathname();
+
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -101,6 +104,8 @@ export default function ZaviraChat() {
       setLoading(false);
     }
   }
+
+  if (pathname === "/faq") return null;
 
   return (
     <>
