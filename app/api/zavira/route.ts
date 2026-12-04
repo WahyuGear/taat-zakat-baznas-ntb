@@ -537,22 +537,22 @@ function getGeminiModel(): string {
    GEMINI
 ========================================================= */
 
-async function generateGeminiAnswer(
+async function generateAIAnswer(
   question: string,
   history: ChatMessage[] = []
 ): Promise<string | null> {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const groqApiKey = process.env.GROQ_API_KEY;
+  const geminiApiKey = process.env.GEMINI_API_KEY;
 
-  if (!apiKey) {
+  if (!groqApiKey && !geminiApiKey) {
     console.error(
-      "ZAVIRA ERROR: GEMINI_API_KEY tidak ditemukan"
+      "ZAVIRA ERROR: GROQ_API_KEY dan GEMINI_API_KEY tidak ditemukan"
     );
 
     return null;
   }
 
   const model = getGeminiModel();
-
   /*
    * Pertanyaan perbandingan membutuhkan lebih banyak
    * materi karena biasanya menyentuh minimal 2 topik.
@@ -880,20 +880,86 @@ Jangan memotong jawaban sebelum semua bagian penting dari pertanyaan terjawab.
 Jangan mengarang informasi di luar materi.
 `;
 
+    /* =======================================================
+     GROQ - AI UTAMA
+  ======================================================= */
+
+  if (groqApiKey) {
+    try {
+      console.log("=================================");
+      console.log("ZAVIRA GROQ REQUEST");
+      console.log("MODEL: openai/gpt-oss-120b");
+      console.log("QUESTION:", question);
+      console.log("=================================");
+
+      const groqResponse = await fetch(
+        "https://api.groq.com/openai/v1/chat/completions",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${groqApiKey}`,
+          },
+          body: JSON.stringify({
+            model: "openai/gpt-oss-120b",
+            messages: [
+              {
+                role: "user",
+                content: prompt,
+              },
+            ],
+            reasoning_effort: "low",
+            max_completion_tokens: 1200,
+          }),
+        }
+      );
+
+      const groqResponseText = await groqResponse.text();
+
+      console.log("ZAVIRA GROQ STATUS:", groqResponse.status);
+
+      if (!groqResponse.ok) {
+        console.error(
+          "ZAVIRA GROQ ERROR:",
+          groqResponseText
+        );
+      } else {
+        const groqData = JSON.parse(groqResponseText);
+
+        const groqAnswer =
+          groqData?.choices?.[0]?.message?.content?.trim();
+
+        if (groqAnswer) {
+          console.log("ZAVIRA: Jawaban berhasil dari Groq.");
+          return groqAnswer;
+        }
+
+        console.error(
+          "ZAVIRA GROQ ERROR: Jawaban kosong."
+        );
+      }
+    } catch (error) {
+      console.error("ZAVIRA GROQ FETCH ERROR:", error);
+    }
+
+    console.warn(
+      "ZAVIRA: Groq gagal, mencoba Gemini sebagai cadangan."
+    );
+  }
+  if (!geminiApiKey) {
+    console.error(
+      "ZAVIRA ERROR: Gemini tidak tersedia sebagai cadangan."
+    );
+
+    return null;
+  }
+
   const endpoint =
     `https://generativelanguage.googleapis.com/v1beta/models/` +
     `${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(
-      apiKey
+      geminiApiKey
     )}`;
 
-  console.log("=================================");
-  console.log("ZAVIRA GEMINI REQUEST");
-  console.log("MODEL:", model);
-  console.log("QUESTION:", question);
-  console.log(
-    "INTENT COMPARISON:",
-    isComparisonQuestion(question)
-  );
   console.log(
     "INTENT SIMILARITY:",
     isSimilarityQuestion(question)
@@ -1152,7 +1218,7 @@ export async function POST(
        5. SEMUA PERTANYAAN KONSEPTUAL
     ===================================================== */
 
-    const answer = await generateGeminiAnswer(
+    const answer = await generateAIAnswer(
       question,
       history
     );
